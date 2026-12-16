@@ -1,0 +1,5 @@
+﻿Upstream: https://github.com/babalae/better-genshin-impact
+Baseline tag: 0.68.0
+Baseline commit: be5eb202189d675de1788210ee805d2552f46275
+Working branch: multigame
+.NET SDK: 10.0.405 [C:\Users\someo\AppData\Local\Microsoft\dotnet\sdk]
