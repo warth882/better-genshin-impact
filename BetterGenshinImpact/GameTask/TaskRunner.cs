@@ -361,7 +361,9 @@ public class TaskRunner
         if (runtime is null)
         {
             var started = await StartRuntimeOrThrowAsync(ct);
-            if (waitForMainUi)
+            // WaitForGameReadyTask 是为原神登录/主界面设计的。星铁等运行环境由脚本自己
+            // 用场景断言等待，不能在这里套用原神识别。
+            if (waitForMainUi && MultiGameContext.IsGenshinRuntime(started.Kind))
             {
                 // 识别是同步的截图与模板匹配，放到线程池执行，避免调用方在 UI 线程时卡住界面
                 await Task.Run(() => new WaitForGameReadyTask(started).Start(ct), ct);

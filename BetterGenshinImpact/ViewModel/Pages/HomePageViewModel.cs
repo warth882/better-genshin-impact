@@ -115,6 +115,53 @@ public partial class HomePageViewModel : ViewModel, IDisposable
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(StopTriggerCommand))]
     private bool _stopButtonEnabled = true;
 
+    /// <summary>
+    /// 多游戏模式（线路 B）可选目标。明日方舟 ADB 运行环境接入后在此追加。
+    /// </summary>
+    public IReadOnlyList<string> MultiGameOptions { get; } = ["原神", "崩坏：星穹铁道"];
+
+    [ObservableProperty]
+    private string _selectedMultiGame = MultiGameContext.DisplayName(MultiGameContext.ActiveGame);
+
+    [ObservableProperty]
+    private string _multiGameHint = BuildMultiGameHint(MultiGameContext.ActiveGame);
+
+    private static string BuildMultiGameHint(SupportedGame game) => game switch
+    {
+        SupportedGame.StarRail =>
+            "当前目标：崩坏：星穹铁道（PC）。请将游戏设为 1920×1080 无边框窗口并进入主界面，然后点击下方“启动”。切换目标前需先停止截图器。",
+        SupportedGame.Arknights =>
+            "明日方舟 ADB 运行环境尚未接入，请先选择原神或星穹铁道。",
+        _ => "当前目标：原神（保持原版全部功能）。",
+    };
+
+    [RelayCommand]
+    private void ApplyMultiGame()
+    {
+        if (IsTriggerButtonChecked)
+        {
+            MultiGameHint = "请先点击“停止”，再切换目标游戏。";
+            return;
+        }
+
+        try
+        {
+            var game = MultiGameContext.ParseDisplayName(SelectedMultiGame);
+            if (game == SupportedGame.Arknights)
+            {
+                MultiGameHint = BuildMultiGameHint(game);
+                return;
+            }
+
+            MultiGameContext.Select(game);
+            MultiGameHint = BuildMultiGameHint(game);
+        }
+        catch (Exception ex)
+        {
+            MultiGameHint = $"切换目标游戏失败：{ex.Message}";
+        }
+    }
+
     public AllConfig Config { get; set; }
 
     public bool IsChildSessionEntryVisible => InstanceBootstrap.Current.Context.IsRoot;

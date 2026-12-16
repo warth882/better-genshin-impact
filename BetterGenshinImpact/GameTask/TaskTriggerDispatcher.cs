@@ -294,6 +294,23 @@ namespace BetterGenshinImpact.GameTask
         public void Start(GameRuntime runtime, int interval = 50)
         {
             ArgumentNullException.ThrowIfNull(runtime);
+
+            // 多游戏运行环境复用截屏与输入，但不属于原神界面。原神的实时触发器、游戏 UI 识别
+            // 和影像叠层状态机全部跳过，避免把星铁/方舟画面误当成原神操作。
+            if (!MultiGameContext.IsGenshinRuntime(runtime.Kind))
+            {
+                _runtime = runtime;
+                runtime.Window.ViewportChanged += OnViewportChanged;
+                _metricsService.SetGameWindow(runtime.Window);
+                var obsoleteSlots = _slots;
+                _slots = [];
+                lock (_leaseLock)
+                {
+                    _retiredSlots.AddRange(obsoleteSlots);
+                }
+                return;
+            }
+
             ChatUiHotkeyGuard.Reset();
             _runtime = runtime;
 

@@ -140,6 +140,31 @@
         </Border>
 
 
+        <!--  多游戏模式（线路 B）：目标游戏选择。选择只影响“启动”时附着的运行环境。  -->
+        <StackPanel Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal">
+                <ui:TextBlock VerticalAlignment="Center"
+                              FontTypography="Body"
+                              Text="目标游戏" />
+                <ComboBox Width="240"
+                          Height="34"
+                          Margin="12,0,0,0"
+                          HorizontalContentAlignment="Left"
+                          VerticalContentAlignment="Center"
+                          ItemsSource="{Binding MultiGameOptions, Mode=OneWay}"
+                          SelectedItem="{Binding SelectedMultiGame, Mode=TwoWay}" />
+                <ui:Button Margin="10,0,0,0"
+                           Command="{Binding ApplyMultiGameCommand}"
+                           Content="应用"
+                           Icon="{ui:SymbolIcon ArrowSwap24}" />
+            </StackPanel>
+            <ui:TextBlock Margin="0,5,0,0"
+                          FontSize="12"
+                          Opacity="0.72"
+                          Text="{Binding MultiGameHint, Mode=OneWay}"
+                          TextWrapping="Wrap" />
+        </StackPanel>
+
 
         <!--  更好的原神，启动！  -->
         <ui:CardExpander Margin="0,12,0,12"

@@ -1,5 +1,6 @@
 using BetterGenshinImpact.Core.Input;
 using BetterGenshinImpact.Core.Input.Backends.Win32;
+using BetterGenshinImpact.GameTask.Runtime.Win32;
 using BetterGenshinImpact.GameTask.Runtime.WebPage;
 using BetterGenshinImpact.Service;
 using BetterGenshinImpact.Service.Instance;
@@ -24,7 +25,9 @@ namespace BetterGenshinImpact.GameTask.Runtime;
 /// </summary>
 public sealed class GameRuntimeService
 {
-    private readonly IGameRuntimeProvider _provider;
+    private readonly List<IGameRuntimeProvider> _providers;
+    private readonly bool _isWebViewInstance;
+    private IGameRuntimeProvider? _currentProvider;
     private readonly TaskTriggerDispatcher _dispatcher;
     private readonly IConfigService _configService;
     private readonly ILogger<GameRuntimeService> _logger;
@@ -49,13 +52,17 @@ public sealed class GameRuntimeService
         _logger = logger;
         _taskStopService = taskStopService;
 
-        var registered = providers.ToList();
-        var expectedKind = bootstrap.Context.InstanceType == BetterGiInstanceType.WebView
-            ? GameRuntimeKind.WebPage
-            : GameRuntimeKind.Win32Window;
-        _provider = registered.FirstOrDefault(p => p.Kind == expectedKind)
-                    ?? throw new InvalidOperationException($"未注册 {expectedKind} 运行环境");
-        if (_provider is WebPageRuntimeProvider webPageProvider)
+        _providers = providers.ToList();
+        _isWebViewInstance = bootstrap.Context.InstanceType == BetterGiInstanceType.WebView;
+        if (_isWebViewInstance && _providers.All(p => p.Kind != GameRuntimeKind.WebPage))
+        {
+            throw new InvalidOperationException("未注册 WebPage 运行环境");
+        }
+        if (!_isWebViewInstance && _providers.All(p => p.Kind != GameRuntimeKind.Win32Window))
+        {
+            throw new InvalidOperationException("未注册 Win32Window 运行环境");
+        }
+        if (_providers.OfType<WebPageRuntimeProvider>().FirstOrDefault() is { } webPageProvider)
         {
             webPageProvider.StopCaptureBeforeCloseAsync = StopAsync;
         }
@@ -66,7 +73,26 @@ public sealed class GameRuntimeService
     /// <summary>
     /// 由实例类型决定，进程内不变
     /// </summary>
-    public GameRuntimeKind Kind => _provider.Kind;
+    public GameRuntimeKind Kind => _currentProvider?.Kind ?? ResolveProvider().Kind;
+
+    /// <summary>
+    /// 根据当前选择的游戏解析运行环境 Provider。
+    /// 云原神网页版实例固定走原神；Primary 实例才会读取多游戏选择。
+    /// </summary>
+    private IGameRuntimeProvider ResolveProvider()
+    {
+        var kind = _isWebViewInstance
+            ? GameRuntimeKind.WebPage
+            : MultiGameContext.ActiveGame switch
+            {
+                SupportedGame.Genshin => GameRuntimeKind.Win32Window,
+                SupportedGame.StarRail => GameRuntimeKind.StarRailWin32,
+                SupportedGame.Arknights => throw new NotSupportedException("明日方舟 ADB 运行环境尚未接入"),
+                _ => GameRuntimeKind.Win32Window,
+            };
+        return _providers.FirstOrDefault(p => p.Kind == kind)
+               ?? throw new InvalidOperationException($"未注册 {kind} 运行环境");
+    }
 
     /// <summary>
     /// 当前运行环境的存储字段。任务线程和截图调度线程都会读取，只在 UI 线程上写入
@@ -138,6 +164,9 @@ public sealed class GameRuntimeService
             return false;
         }
 
+        _currentProvider = runtime.Kind == GameRuntimeKind.Win32Window
+            ? _providers.FirstOrDefault(p => p is Win32RuntimeProvider) ?? ResolveProvider()
+            : ResolveProvider();
         Bind(runtime);
         return true;
     }
@@ -197,13 +226,14 @@ public sealed class GameRuntimeService
         runtime.MaskWindowDrawingBoard.ClearAll();
         runtime.MaskWindowMapState.Reset();
         runtime.Dispose();
+        _currentProvider = null;
         Stopped?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
     /// 关闭游戏。截图器会在下一次调度时发现游戏已退出并自动停止
     /// </summary>
-    public void CloseGame() => _provider.CloseGame(Current);
+    public void CloseGame() => (_currentProvider ?? ResolveProvider()).CloseGame(Current);
 
     private async Task<GameRuntime?> StartCoreAsync(CancellationToken ct, long stopVersion)
     {
@@ -228,10 +258,12 @@ public sealed class GameRuntimeService
             }
 
             GameRuntime? runtime;
+            IGameRuntimeProvider provider;
             SetStarting(true);
             try
             {
-                runtime = await _provider.AcquireAsync(ct);
+                provider = ResolveProvider();
+                runtime = await provider.AcquireAsync(ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -256,6 +288,7 @@ public sealed class GameRuntimeService
                 return null;
             }
 
+            _currentProvider = provider;
             Bind(runtime);
             return runtime;
         }

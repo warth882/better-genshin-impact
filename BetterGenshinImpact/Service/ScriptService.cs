@@ -130,8 +130,10 @@ public partial class ScriptService : IScriptService
         
         bool fisrt = true;
         var stopwatch = new Stopwatch();
-        // 月卡检测绑定本轮运行环境
-        var blessingOfTheWelkinMoonTask = new BlessingOfTheWelkinMoonTask(runtime);
+        // 月卡检测绑定本轮运行环境，仅适用于原神。
+        var blessingOfTheWelkinMoonTask = MultiGameContext.IsGenshinRuntime(runtime.Kind)
+            ? new BlessingOfTheWelkinMoonTask(runtime)
+            : null;
 
         // 按配置组顺序执行任务，仍检查临时跳过标志、禁用状态、时段与周期规则。
         foreach (var project in list)
@@ -142,7 +144,10 @@ public partial class ScriptService : IScriptService
             }
 
             //月卡检测
-            await blessingOfTheWelkinMoonTask.Start(ct);
+            if (blessingOfTheWelkinMoonTask is not null)
+            {
+                await blessingOfTheWelkinMoonTask.Start(ct);
+            }
             if (project.Status != "Enabled")
             {
                 _logger.LogInformation("脚本 {Name} 状态为禁用，跳过执行", project.Name);
