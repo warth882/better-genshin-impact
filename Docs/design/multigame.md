@@ -46,3 +46,4 @@
   ```
 
 - 工作分支：`feat/multigame-hsr`。基线标签：`baseline-0.68.0`（commit `be5eb202...`）。
+- 版本号：上游源码 0.68.0 标签里的 csproj 仍写着 `0.67.2-alpha.3`，官方发布流水线会在构建时用 tag 覆盖它。本 fork 直接在 csproj 写为 `0.68.0-multigame.1`，避免按源码直接构建时显示旧版本。
