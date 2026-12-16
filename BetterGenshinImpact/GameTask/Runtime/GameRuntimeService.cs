@@ -1,5 +1,6 @@
 using BetterGenshinImpact.Core.Input;
 using BetterGenshinImpact.Core.Input.Backends.Win32;
+using BetterGenshinImpact.GameTask.Games;
 using BetterGenshinImpact.GameTask.Runtime.Win32;
 using BetterGenshinImpact.GameTask.Runtime.WebPage;
 using BetterGenshinImpact.Service;
@@ -73,7 +74,26 @@ public sealed class GameRuntimeService
     /// <summary>
     /// 由实例类型决定，进程内不变
     /// </summary>
-    public GameRuntimeKind Kind => _currentProvider?.Kind ?? ResolveProvider().Kind;
+    public GameRuntimeKind Kind
+    {
+        get
+        {
+            if (_currentProvider is not null)
+            {
+                return _currentProvider.Kind;
+            }
+
+            try
+            {
+                return ResolveProvider().Kind;
+            }
+            catch
+            {
+                // 选择了一个尚未接入运行环境的适配器时，只影响启动操作，不应让首页构造失败。
+                return GameRuntimeKind.Win32Window;
+            }
+        }
+    }
 
     /// <summary>
     /// 根据当前选择的游戏解析运行环境 Provider。
@@ -81,15 +101,27 @@ public sealed class GameRuntimeService
     /// </summary>
     private IGameRuntimeProvider ResolveProvider()
     {
-        var kind = _isWebViewInstance
-            ? GameRuntimeKind.WebPage
-            : MultiGameContext.ActiveGame switch
+        GameRuntimeKind kind;
+        if (_isWebViewInstance)
+        {
+            kind = GameRuntimeKind.WebPage;
+        }
+        else
+        {
+            var activeId = MultiGameContext.ActiveGameId;
+            var adapter = GameAdapterRegistry.Instance.FindAvailable(activeId)
+                          ?? throw new InvalidOperationException(
+                              $"未找到可用的游戏适配器“{activeId}”。请检查 Games/<id>/adapter.json 或在首页重新选择目标游戏。");
+            kind = adapter.Runtime switch
             {
-                SupportedGame.Genshin => GameRuntimeKind.Win32Window,
-                SupportedGame.StarRail => GameRuntimeKind.StarRailWin32,
-                SupportedGame.Arknights => throw new NotSupportedException("明日方舟 ADB 运行环境尚未接入"),
-                _ => GameRuntimeKind.Win32Window,
+                GameAdapterRegistry.RuntimeGenshinWin32 => GameRuntimeKind.Win32Window,
+                GameAdapterRegistry.RuntimeWin32Profile => GameRuntimeKind.Win32Profile,
+                GameAdapterRegistry.RuntimeArknightsAdb =>
+                    throw new NotSupportedException($"{adapter.DisplayName} 的 ADB 运行环境尚未接入"),
+                _ => throw new NotSupportedException($"游戏适配器“{adapter.DisplayName}”声明了未知运行环境 {adapter.Runtime}"),
             };
+        }
+
         return _providers.FirstOrDefault(p => p.Kind == kind)
                ?? throw new InvalidOperationException($"未注册 {kind} 运行环境");
     }

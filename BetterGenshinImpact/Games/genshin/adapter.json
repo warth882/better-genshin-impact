@@ -1,0 +1,10 @@
+{
+  "id": "genshin",
+  "displayName": "原神",
+  "version": "0.68.0",
+  "runtime": "genshin-win32",
+  "enabled": true,
+  "ui": {
+    "hint": "当前目标：原神（保持原版全部功能）。"
+  }
+}

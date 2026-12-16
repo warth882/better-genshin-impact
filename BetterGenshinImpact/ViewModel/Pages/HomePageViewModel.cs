@@ -4,6 +4,7 @@ using BetterGenshinImpact.Core.Monitor;
 using BetterGenshinImpact.Core.Recognition.ONNX;
 using BetterGenshinImpact.Core.Script;
 using BetterGenshinImpact.GameTask;
+using BetterGenshinImpact.GameTask.Games;
 using BetterGenshinImpact.GameTask.AutoFishing;
 using BetterGenshinImpact.GameTask.Runtime;
 using BetterGenshinImpact.GameTask.Runtime.WebPage;
@@ -116,24 +117,15 @@ public partial class HomePageViewModel : ViewModel, IDisposable
     private bool _stopButtonEnabled = true;
 
     /// <summary>
-    /// 多游戏模式（线路 B）可选目标。明日方舟 ADB 运行环境接入后在此追加。
+    /// 多游戏模式可选项，来自 Games/&lt;id&gt;/adapter.json 与 User/Games/&lt;id&gt;/adapter.json。
     /// </summary>
-    public IReadOnlyList<string> MultiGameOptions { get; } = ["原神", "崩坏：星穹铁道"];
+    public IReadOnlyList<string> MultiGameOptions { get; }
 
     [ObservableProperty]
-    private string _selectedMultiGame = MultiGameContext.DisplayName(MultiGameContext.ActiveGame);
+    private string _selectedMultiGame = string.Empty;
 
     [ObservableProperty]
-    private string _multiGameHint = BuildMultiGameHint(MultiGameContext.ActiveGame);
-
-    private static string BuildMultiGameHint(SupportedGame game) => game switch
-    {
-        SupportedGame.StarRail =>
-            "当前目标：崩坏：星穹铁道（PC）。请将游戏设为 1920×1080 无边框窗口并进入主界面，然后点击下方“启动”。切换目标前需先停止截图器。",
-        SupportedGame.Arknights =>
-            "明日方舟 ADB 运行环境尚未接入，请先选择原神或星穹铁道。",
-        _ => "当前目标：原神（保持原版全部功能）。",
-    };
+    private string _multiGameHint = string.Empty;
 
     [RelayCommand]
     private void ApplyMultiGame()
@@ -146,15 +138,15 @@ public partial class HomePageViewModel : ViewModel, IDisposable
 
         try
         {
-            var game = MultiGameContext.ParseDisplayName(SelectedMultiGame);
-            if (game == SupportedGame.Arknights)
+            var adapter = GameAdapterRegistry.Instance.FindByDisplayName(SelectedMultiGame);
+            if (adapter is null)
             {
-                MultiGameHint = BuildMultiGameHint(game);
+                MultiGameHint = "未找到所选游戏适配器，请检查 Games 目录或重启程序刷新列表。";
                 return;
             }
 
-            MultiGameContext.Select(game);
-            MultiGameHint = BuildMultiGameHint(game);
+            MultiGameContext.Select(adapter.Id);
+            MultiGameHint = adapter.Hint;
         }
         catch (Exception ex)
         {
@@ -230,6 +222,12 @@ public partial class HomePageViewModel : ViewModel, IDisposable
         _childSessionService = childSessionService;
         _bannerImageService = bannerImageService;
         Config = configService.Get();
+        var availableAdapters = GameAdapterRegistry.Instance.Available;
+        MultiGameOptions = availableAdapters.Select(a => a.DisplayName).ToList();
+        var activeAdapter = GameAdapterRegistry.Instance.FindAvailable(MultiGameContext.ActiveGameId)
+                            ?? availableAdapters.FirstOrDefault();
+        _selectedMultiGame = activeAdapter?.DisplayName ?? string.Empty;
+        _multiGameHint = activeAdapter?.Hint ?? "未找到可用游戏适配器，请检查 Games 目录。";
         RefreshGenshinStartArgsSummary();
         // 本地原神的安装目录与网页版无关，网页版实例不去读注册表，也不写共享配置
         if (!InstanceBootstrap.Current.Context.IsWebView)

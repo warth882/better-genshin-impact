@@ -1,34 +1,24 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
 namespace BetterGenshinImpact.GameTask.Runtime;
 
 /// <summary>
-/// 当前由 BetterGI 多游戏模式接管的游戏。
-/// 原神保持原有行为；其余游戏的运行环境由各自的 IGameRuntimeProvider 提供。
-/// </summary>
-public enum SupportedGame
-{
-    Genshin,
-    StarRail,
-    Arknights,
-}
-
-/// <summary>
-/// 多游戏模式的最小持久化配置。配置保存在启动目录的 User/multigame.json 中，
-/// 这样未接入 UI 的后续游戏也能沿用同一选择。
+/// 当前目标游戏的持久化选择。值对应 Games/&lt;id&gt;/adapter.json 或 User/Games/&lt;id&gt;/adapter.json 的 id，
+/// 不再为每款游戏修改枚举。
 /// </summary>
 public static class MultiGameContext
 {
+    public const string DefaultGameId = "genshin";
+
     private sealed class PersistedSettings
     {
-        public string ActiveGame { get; set; } = nameof(SupportedGame.Genshin);
+        public string ActiveGame { get; set; } = DefaultGameId;
     }
 
     private static readonly object Sync = new();
-    private static SupportedGame? _activeGame;
+    private static string? _activeGameId;
 
     /// <summary>测试时可指定临时配置文件，避免改动真实 User 目录。</summary>
     internal static string? ConfigPathOverride { get; set; }
@@ -36,48 +26,48 @@ public static class MultiGameContext
     private static string ConfigPath => ConfigPathOverride
         ?? Path.Combine(Core.Config.Global.StartUpPath, "User", "multigame.json");
 
-    public static SupportedGame ActiveGame
+    public static string ActiveGameId
     {
         get
         {
             lock (Sync)
             {
-                _activeGame ??= Load();
-                return _activeGame.Value;
+                _activeGameId ??= Load();
+                return _activeGameId;
             }
         }
     }
 
-    public static bool IsGenshin => ActiveGame == SupportedGame.Genshin;
-
-    public static bool IsStarRail => ActiveGame == SupportedGame.StarRail;
-
-    public static string DisplayName(SupportedGame game) => game switch
+    /// <summary>把旧版枚举值/常见别名统一成适配器 id。</summary>
+    public static string NormalizeId(string? id)
     {
-        SupportedGame.Genshin => "原神",
-        SupportedGame.StarRail => "崩坏：星穹铁道",
-        SupportedGame.Arknights => "明日方舟",
-        _ => game.ToString(),
-    };
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return DefaultGameId;
+        }
 
-    public static SupportedGame ParseDisplayName(string? name) => name switch
-    {
-        "崩坏：星穹铁道" or "星穹铁道" or "StarRail" => SupportedGame.StarRail,
-        "明日方舟" or "Arknights" => SupportedGame.Arknights,
-        _ => SupportedGame.Genshin,
-    };
+        return id.Trim().ToLowerInvariant() switch
+        {
+            "genshin" or "原神" => "genshin",
+            "starrail" or "star-rail" or "star_rail" or "星穹铁道" or "崩坏：星穹铁道" => "star-rail",
+            "arknights" or "明日方舟" => "arknights",
+            var other => other,
+        };
+    }
 
     /// <summary>切换目标游戏。已有运行环境时应由调用方先停止运行环境。</summary>
-    public static void Select(SupportedGame game)
+    public static void Select(string gameId)
     {
+        var normalized = NormalizeId(gameId);
         lock (Sync)
         {
-            if (_activeGame == game && File.Exists(ConfigPath))
+            if (string.Equals(_activeGameId, normalized, StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(ConfigPath))
             {
                 return;
             }
 
-            _activeGame = game;
+            _activeGameId = normalized;
             try
             {
                 var directory = Path.GetDirectoryName(ConfigPath);
@@ -87,7 +77,7 @@ public static class MultiGameContext
                 }
 
                 File.WriteAllText(ConfigPath,
-                    JsonSerializer.Serialize(new PersistedSettings { ActiveGame = game.ToString() },
+                    JsonSerializer.Serialize(new PersistedSettings { ActiveGame = normalized },
                         new JsonSerializerOptions { WriteIndented = true }));
             }
             catch
@@ -101,32 +91,21 @@ public static class MultiGameContext
     public static bool IsGenshinRuntime(GameRuntimeKind kind) =>
         kind is GameRuntimeKind.Win32Window or GameRuntimeKind.WebPage;
 
-    private static SupportedGame Load()
+    private static string Load()
     {
         try
         {
             if (!File.Exists(ConfigPath))
             {
-                return SupportedGame.Genshin;
+                return DefaultGameId;
             }
 
             var settings = JsonSerializer.Deserialize<PersistedSettings>(File.ReadAllText(ConfigPath));
-            return Enum.TryParse<SupportedGame>(settings?.ActiveGame, true, out var game)
-                ? game
-                : SupportedGame.Genshin;
+            return NormalizeId(settings?.ActiveGame);
         }
         catch
         {
-            return SupportedGame.Genshin;
-        }
-    }
-
-    /// <summary>供单元测试清理缓存。</summary>
-    internal static void ResetForTests()
-    {
-        lock (Sync)
-        {
-            _activeGame = null;
+            return DefaultGameId;
         }
     }
 }

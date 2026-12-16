@@ -1,0 +1,24 @@
+{
+  "id": "star-rail",
+  "displayName": "崩坏：星穹铁道",
+  "version": "0.1.0",
+  "runtime": "win32-profile",
+  "enabled": true,
+  "window": {
+    "processNames": [ "StarRail" ],
+    "titleContains": []
+  },
+  "limits": {
+    "minWidth": 1280,
+    "minHeight": 720,
+    "recommendedWidth": 1920,
+    "recommendedHeight": 1080
+  },
+  "preferredCaptureMode": "",
+  "scriptsDir": "scripts",
+  "modelsDir": "models",
+  "ui": {
+    "hint": "当前目标：崩坏：星穹铁道（PC）。请将游戏设为 1920×1080 无边框窗口并进入主界面，然后点击下方“启动”。切换目标前需先停止截图器。"
+  },
+  "notes": "星铁日常脚本与模型仍在开发中。"
+}

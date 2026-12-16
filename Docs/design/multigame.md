@@ -4,22 +4,28 @@
 
 ## 当前进度
 
-- 首页新增「目标游戏」选择：原神 / 崩坏：星穹铁道。
-- 选择保存在启动目录的 `User/multigame.json`（`{"ActiveGame":"StarRail"}`）。
-- 新增 `StarRailRuntimeProvider`：
-  - 通过 `StarRail` 进程查找星铁主窗口；
-  - 要求窗口未最小化、分辨率至少 1280×720，推荐 1920×1080；
+- 首页「目标游戏」来自适配器注册表 `GameAdapterRegistry`，不再写死游戏列表。
+- 内置适配器在 `Games/<id>/adapter.json`，用户自定义适配器在 `User/Games/<id>/adapter.json`。
+  新 PC 窗口游戏只需增加一个 `adapter.json`（`runtime: "win32-profile"`），无需重新编译或修改核心文件。
+- 选择保存在启动目录的 `User/multigame.json`（如 `{"ActiveGame":"star-rail"}`）；兼容旧版 `StarRail` 等值。
+- 通用清单驱动 Provider `ProfileWin32RuntimeProvider`（`runtime: win32-profile`）：
+  - 按 `adapter.json` 的 `window.processNames` / 可选 `titleContains` 查找主窗口；
+  - 按 `limits.minWidth/minHeight` 校验窗口，推荐 1920×1080；
   - 复用 BetterGI 的 `Win32GameWindow`、`GameCaptureFactory`、`Win32InputBackend` 和 `SystemInfo`；
   - 实际取首帧确认截图可用；失败时依次尝试 WGC V2、WGC、BitBlt、DwmGetDxSharedSurface；
+  - `scriptsDir` / `modelsDir` 指定相对游戏文件夹的脚本、模型目录；
   - 不执行原神 HDR / 窗口化优化 / 联动启动等私有初始化。
-- `GameRuntimeService` 按当前目标游戏解析 Provider；`Kind` 新增 `StarRailWin32` 与预留的 `ArknightsAdb`。
-- 星铁运行环境下跳过：原神实时触发器、`WaitForGameReadyTask`、配置组里的月卡检测。
-- 发布版为自包含 win-x64，位于 `artifacts/BetterGI-MultiGame/BetterGI.exe`。
+- `GameRuntimeService` 从当前适配器的 `runtime` 解析 Provider；`Kind` 新增通用的 `Win32Profile`，并保留 `ArknightsAdb` 预留。
+- 非原神运行环境下跳过：原神实时触发器、`WaitForGameReadyTask`、配置组里的月卡检测。
+- 方舟适配器 `Games/arknights/adapter.json` 已作为预留样例存在，`enabled=false`（ADB 后端尚未接入）。
+- 发布版为自包含 win-x64；构建时 `Games/**` 会复制到输出目录。
+
+详见 [新增游戏适配器指南](adding-games.md)。
 
 ## 已验证
 
 - `dotnet build BetterGenshinImpact/BetterGenshinImpact.csproj -c Debug`：0 error。
-- 多游戏选择单元测试（`MultiGameTests`）：14/14 通过。
+- 多游戏选择/适配器注册表单元测试（`MultiGameTests`）：17 个测试通过。
 - 自包含发布版可启动，首页可见「目标游戏」下拉框与「应用」按钮。
 
 ## 尚未完成
@@ -46,4 +52,4 @@
   ```
 
 - 工作分支：`feat/multigame-hsr`。基线标签：`baseline-0.68.0`（commit `be5eb202...`）。
-- 版本号：上游源码 0.68.0 标签里的 csproj 仍写着 `0.67.2-alpha.3`，官方发布流水线会在构建时用 tag 覆盖它。本 fork 直接在 csproj 写为 `0.68.0-multigame.1`，避免按源码直接构建时显示旧版本。
+- 版本号：上游源码 0.68.0 标签里的 csproj 仍写着 `0.67.2-alpha.3`，官方发布流水线会在构建时用 tag 覆盖它。本 fork 直接在 csproj 写为 `0.68.0-multigame.2`，避免按源码直接构建时显示旧版本。

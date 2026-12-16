@@ -1,0 +1,11 @@
+{
+  "id": "arknights",
+  "displayName": "明日方舟",
+  "version": "0.1.0",
+  "runtime": "arknights-adb",
+  "enabled": false,
+  "ui": {
+    "hint": "明日方舟 ADB 运行环境尚未接入。"
+  },
+  "notes": "启用前需先实现 ADB 运行环境（adapter.json 的 runtime 为 arknights-adb）。"
+}

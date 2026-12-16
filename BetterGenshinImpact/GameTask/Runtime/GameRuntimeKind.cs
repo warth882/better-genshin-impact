@@ -16,9 +16,10 @@ public enum GameRuntimeKind
     WebPage,
 
     /// <summary>
-    /// 《崩坏：星穹铁道》PC 窗口。复用 Win32 截屏与键鼠输入，但不加载原神实时触发器。
+    /// 清单驱动的通用 PC 窗口运行环境（runtime = win32-profile）。
+    /// 新 PC 游戏只需增加 Games/&lt;id&gt;/adapter.json 或 User/Games/&lt;id&gt;/adapter.json。
     /// </summary>
-    StarRailWin32,
+    Win32Profile,
 
     /// <summary>
     /// 通过 ADB 驱动的安卓模拟器（明日方舟）。预留给方舟适配器。
