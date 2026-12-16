@@ -119,13 +119,94 @@ public partial class HomePageViewModel : ViewModel, IDisposable
     /// <summary>
     /// 多游戏模式可选项，来自 Games/&lt;id&gt;/adapter.json 与 User/Games/&lt;id&gt;/adapter.json。
     /// </summary>
-    public IReadOnlyList<string> MultiGameOptions { get; }
+    [ObservableProperty]
+    private IReadOnlyList<string> _multiGameOptions = [];
 
     [ObservableProperty]
     private string _selectedMultiGame = string.Empty;
 
     [ObservableProperty]
     private string _multiGameHint = string.Empty;
+
+    [ObservableProperty]
+    private bool _isAddGamePanelVisible;
+
+    [ObservableProperty]
+    private string _newGameName = string.Empty;
+
+    [ObservableProperty]
+    private string _newGameProcessName = string.Empty;
+
+    [ObservableProperty]
+    private string _addGameMessage = string.Empty;
+
+    private void RefreshMultiGameUi(string? preferredId = null, string? overrideHint = null)
+    {
+        var adapters = GameAdapterRegistry.Instance.Available;
+        MultiGameOptions = adapters.Select(a => a.DisplayName).ToList();
+        var activeAdapter = GameAdapterRegistry.Instance.FindAvailable(preferredId ?? MultiGameContext.ActiveGameId)
+                            ?? adapters.FirstOrDefault();
+        SelectedMultiGame = activeAdapter?.DisplayName ?? string.Empty;
+        MultiGameHint = overrideHint ?? activeAdapter?.Hint ?? "未找到可用游戏适配器，请检查 Games 目录。";
+    }
+
+    [RelayCommand]
+    private void ToggleAddGamePanel()
+    {
+        if (IsTriggerButtonChecked)
+        {
+            MultiGameHint = "请先点击“停止”，再添加或切换目标游戏。";
+            return;
+        }
+
+        IsAddGamePanelVisible = !IsAddGamePanelVisible;
+        AddGameMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void AddGame()
+    {
+        if (IsTriggerButtonChecked)
+        {
+            AddGameMessage = "请先点击“停止”，再添加新游戏。";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(NewGameName) || string.IsNullOrWhiteSpace(NewGameProcessName))
+        {
+            AddGameMessage = "请填写游戏名称和进程名。进程名可在任务管理器 → 详细信息里查看，不带 .exe。";
+            return;
+        }
+
+        try
+        {
+            var adapter = GameAdapterRegistry.Instance.AddUserWin32Adapter(NewGameName, NewGameProcessName);
+            MultiGameContext.Select(adapter.Id);
+            RefreshMultiGameUi(adapter.Id,
+                $"已添加并选择“{adapter.DisplayName}”。请先启动游戏并停在主界面，再点击下方“启动”。");
+            NewGameName = string.Empty;
+            NewGameProcessName = string.Empty;
+            AddGameMessage = string.Empty;
+            IsAddGamePanelVisible = false;
+        }
+        catch (Exception ex)
+        {
+            AddGameMessage = $"添加失败：{ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void RefreshMultiGameList()
+    {
+        if (IsTriggerButtonChecked)
+        {
+            MultiGameHint = "请先点击“停止”，再刷新目标游戏列表。";
+            return;
+        }
+
+        GameAdapterRegistry.Instance.Reload();
+        RefreshMultiGameUi(MultiGameContext.ActiveGameId, "已重新扫描 Games 与 User/Games 目录。");
+    }
 
     [RelayCommand]
     private void ApplyMultiGame()
@@ -222,12 +303,7 @@ public partial class HomePageViewModel : ViewModel, IDisposable
         _childSessionService = childSessionService;
         _bannerImageService = bannerImageService;
         Config = configService.Get();
-        var availableAdapters = GameAdapterRegistry.Instance.Available;
-        MultiGameOptions = availableAdapters.Select(a => a.DisplayName).ToList();
-        var activeAdapter = GameAdapterRegistry.Instance.FindAvailable(MultiGameContext.ActiveGameId)
-                            ?? availableAdapters.FirstOrDefault();
-        _selectedMultiGame = activeAdapter?.DisplayName ?? string.Empty;
-        _multiGameHint = activeAdapter?.Hint ?? "未找到可用游戏适配器，请检查 Games 目录。";
+        RefreshMultiGameUi(MultiGameContext.ActiveGameId);
         RefreshGenshinStartArgsSummary();
         // 本地原神的安装目录与网页版无关，网页版实例不去读注册表，也不写共享配置
         if (!InstanceBootstrap.Current.Context.IsWebView)

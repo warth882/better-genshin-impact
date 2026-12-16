@@ -5,6 +5,9 @@
 ## 当前进度
 
 - 首页「目标游戏」来自适配器注册表 `GameAdapterRegistry`，不再写死游戏列表。
+- 首页提供「添加游戏…」面板：填写**游戏名称**和**进程名**后点「添加」，自动创建
+  `User/Games/<id>/adapter.json`、`scripts/`、`models/`，立即刷新下拉框并选为新目标；
+  「刷新列表」可重新扫描目录（手工放入的适配器无需重启的场景）。
 - 内置适配器在 `Games/<id>/adapter.json`，用户自定义适配器在 `User/Games/<id>/adapter.json`。
   新 PC 窗口游戏只需增加一个 `adapter.json`（`runtime: "win32-profile"`），无需重新编译或修改核心文件。
 - 选择保存在启动目录的 `User/multigame.json`（如 `{"ActiveGame":"star-rail"}`）；兼容旧版 `StarRail` 等值。
@@ -25,7 +28,7 @@
 ## 已验证
 
 - `dotnet build BetterGenshinImpact/BetterGenshinImpact.csproj -c Debug`：0 error。
-- 多游戏选择/适配器注册表单元测试（`MultiGameTests`）：17 个测试通过。
+- 多游戏选择/适配器注册表/首页添加游戏写入器单元测试（`MultiGameTests`）：21 个测试通过。
 - 自包含发布版可启动，首页可见「目标游戏」下拉框与「应用」按钮。
 
 ## 尚未完成
@@ -52,4 +55,4 @@
   ```
 
 - 工作分支：`feat/multigame-hsr`。基线标签：`baseline-0.68.0`（commit `be5eb202...`）。
-- 版本号：上游源码 0.68.0 标签里的 csproj 仍写着 `0.67.2-alpha.3`，官方发布流水线会在构建时用 tag 覆盖它。本 fork 直接在 csproj 写为 `0.68.0-multigame.2`，避免按源码直接构建时显示旧版本。
+- 版本号：上游源码 0.68.0 标签里的 csproj 仍写着 `0.67.2-alpha.3`，官方发布流水线会在构建时用 tag 覆盖它。本 fork 直接在 csproj 写为 `0.68.0-multigame.3`，避免按源码直接构建时显示旧版本。

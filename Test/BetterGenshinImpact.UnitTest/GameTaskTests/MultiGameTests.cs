@@ -103,4 +103,40 @@ public class MultiGameTests
         Assert.Equal("ok", available.Id);
         Assert.Equal("OK", available.DisplayName);
     }
+
+    [Fact]
+    public void HomePageAddWriter_CreatesLoadableAdapterAndAvoidsDuplicateIds()
+    {
+        using var temp = new TempAdapters();
+        var userGamesRoot = Path.Combine(temp.Root, "UserGames");
+
+        var created = UserGameAdapterWriter.Create(userGamesRoot, "我的新游戏", "\"MyGame.exe\"", ["mygame"]);
+
+        Assert.Equal("mygame-2", created.Id);
+        Assert.Equal("MyGame", created.Manifest.Window.ProcessNames.Single());
+        Assert.True(File.Exists(Path.Combine(created.FolderPath, "adapter.json")));
+        Assert.True(Directory.Exists(created.ScriptsPath));
+        Assert.True(Directory.Exists(created.ModelsPath));
+
+        var registry = GameAdapterRegistry.LoadFromDirectories(userGamesRoot);
+        var loaded = Assert.Single(registry.Available);
+        Assert.Equal("我的新游戏", loaded.DisplayName);
+        Assert.Equal("MyGame", loaded.Manifest.Window.ProcessNames.Single());
+        Assert.Equal("win32-profile", loaded.Runtime);
+
+        var second = UserGameAdapterWriter.Create(userGamesRoot, "我的新游戏", "MyGame.exe");
+        Assert.Equal("mygame", second.Id);
+        Assert.Equal(2, GameAdapterRegistry.LoadFromDirectories(userGamesRoot).Available.Count);
+    }
+
+    [Theory]
+    [InlineData("", "MyGame")]
+    [InlineData("游戏", "")]
+    [InlineData("游戏", "bad/path")]
+    public void HomePageAddWriter_RejectsMissingOrInvalidInput(string displayName, string processName)
+    {
+        using var temp = new TempAdapters();
+        Assert.Throws<ArgumentException>(() =>
+            UserGameAdapterWriter.Create(Path.Combine(temp.Root, "UserGames"), displayName, processName));
+    }
 }

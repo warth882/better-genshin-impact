@@ -163,6 +163,49 @@
                           Opacity="0.72"
                           Text="{Binding MultiGameHint, Mode=OneWay}"
                           TextWrapping="Wrap" />
+            <StackPanel Margin="0,7,0,0" Orientation="Horizontal">
+                <ui:Button Command="{Binding ToggleAddGamePanelCommand}"
+                           Content="添加游戏…"
+                           Icon="{ui:SymbolIcon Add24}" />
+                <ui:Button Margin="8,0,0,0"
+                           Command="{Binding RefreshMultiGameListCommand}"
+                           Content="刷新列表"
+                           Icon="{ui:SymbolIcon ArrowClockwise24}" />
+            </StackPanel>
+            <StackPanel Margin="0,8,0,0"
+                        Visibility="{Binding IsAddGamePanelVisible, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <WrapPanel Orientation="Horizontal">
+                    <ui:TextBlock VerticalAlignment="Center"
+                                  FontTypography="Body"
+                                  Text="游戏名称" />
+                    <ui:TextBox Width="180"
+                                Height="34"
+                                Margin="8,0,0,0"
+                                PlaceholderText="例如：我的新游戏"
+                                Text="{Binding NewGameName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <ui:TextBlock Margin="16,0,0,0"
+                                  VerticalAlignment="Center"
+                                  FontTypography="Body"
+                                  Text="进程名" />
+                    <ui:TextBox Width="180"
+                                Height="34"
+                                Margin="8,0,0,0"
+                                PlaceholderText="例如：MyGame（不带 .exe）"
+                                Text="{Binding NewGameProcessName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <ui:Button Margin="12,0,0,0"
+                               Command="{Binding AddGameCommand}"
+                               Content="添加"
+                               Icon="{ui:SymbolIcon Add24}" />
+                    <ui:Button Margin="8,0,0,0"
+                               Command="{Binding ToggleAddGamePanelCommand}"
+                               Content="取消" />
+                </WrapPanel>
+                <ui:TextBlock Margin="0,5,0,0"
+                              FontSize="12"
+                              Opacity="0.72"
+                              Text="{Binding AddGameMessage, Mode=OneWay}"
+                              TextWrapping="Wrap" />
+            </StackPanel>
         </StackPanel>
 
 

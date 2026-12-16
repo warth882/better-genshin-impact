@@ -5,6 +5,19 @@
 
 ## 最短流程
 
+### 方式 A：在 BetterGI 首页直接添加（推荐）
+
+1. 先启动要添加的 PC 游戏。
+2. 打开任务管理器 →「详细信息」，找到游戏的进程名（例如 `MyGame`，不带 `.exe`）。
+3. 在 BetterGI 首页点「添加游戏…」，填写「游戏名称」和「进程名」，点「添加」。
+4. 程序自动创建 `User/Games/<id>/adapter.json` 以及 `scripts/`、`models/`，并把新游戏设为当前目标。
+5. 回到游戏主界面，点首页「启动」。
+
+如果修改了进程名或想手工添加适配器，可点「刷新列表」或重启 BetterGI。
+此表单只用于通用 Windows 窗口游戏（`runtime: win32-profile`）；高级字段仍可编辑 `adapter.json`。
+
+### 方式 B：手工创建适配器文件夹（高级）
+
 1. 在发布目录新建文件夹：
    `User/Games/<游戏id>/`
 2. 在里面放 `adapter.json`、`scripts/`、`models/`。

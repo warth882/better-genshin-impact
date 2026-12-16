@@ -94,8 +94,9 @@ public sealed class GameAdapterRegistry
     private static readonly Lazy<GameAdapterRegistry> LazyInstance = new(LoadDefault,
         LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private readonly List<GameAdapter> _adapters;
-    private readonly Dictionary<string, GameAdapter> _byId;
+    private readonly object _sync = new();
+    private List<GameAdapter> _adapters;
+    private Dictionary<string, GameAdapter> _byId;
 
     public GameAdapterRegistry(IEnumerable<GameAdapter> adapters)
     {
@@ -109,11 +110,20 @@ public sealed class GameAdapterRegistry
 
     public static GameAdapterRegistry Instance => LazyInstance.Value;
 
-    public IReadOnlyList<GameAdapter> Adapters => _adapters;
+    public IReadOnlyList<GameAdapter> Adapters
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _adapters.ToList();
+            }
+        }
+    }
 
     /// <summary>首页可选的游戏：启用且当前版本有对应运行环境。</summary>
     public IReadOnlyList<GameAdapter> Available =>
-        _adapters.Where(a => a.Enabled && a.IsRuntimeAvailable).ToList();
+        Adapters.Where(a => a.Enabled && a.IsRuntimeAvailable).ToList();
 
     public static bool IsRuntimeAvailable(string? runtime) =>
         runtime is RuntimeGenshinWin32 or RuntimeWin32Profile;
@@ -125,7 +135,10 @@ public sealed class GameAdapterRegistry
             return null;
         }
 
-        return _byId.GetValueOrDefault(id);
+        lock (_sync)
+        {
+            return _byId.GetValueOrDefault(id);
+        }
     }
 
     public GameAdapter? FindAvailable(string? id)
@@ -135,15 +148,45 @@ public sealed class GameAdapterRegistry
     }
 
     public GameAdapter? FindByDisplayName(string? displayName) =>
-        _adapters.FirstOrDefault(a => a.Enabled && a.IsRuntimeAvailable &&
-                                      string.Equals(a.DisplayName, displayName, StringComparison.OrdinalIgnoreCase));
+        Adapters.FirstOrDefault(a => a.Enabled && a.IsRuntimeAvailable &&
+                                     string.Equals(a.DisplayName, displayName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>重新扫描内置 Games/ 与 User/Games/，供首页刷新和新增适配器后立即生效。</summary>
+    public void Reload()
+    {
+        var fresh = LoadFromDirectories(GetDefaultRoots());
+        lock (_sync)
+        {
+            _adapters = fresh._adapters;
+            _byId = fresh._byId;
+        }
+    }
+
+    /// <summary>
+    /// 在首页“添加游戏”表单中创建一个通用 Win32 适配器（User/Games/&lt;id&gt;/adapter.json）。
+    /// 不覆盖已有适配器；id 冲突时自动追加 -2、-3 等后缀。
+    /// </summary>
+    public GameAdapter AddUserWin32Adapter(string displayName, string processName)
+    {
+        var adapter = UserGameAdapterWriter.Create(
+            Path.Combine(Core.Config.Global.StartUpPath, "User", "Games"),
+            displayName,
+            processName,
+            Adapters.Select(a => a.Id));
+        Reload();
+        return adapter;
+    }
 
     private static GameAdapterRegistry LoadDefault()
     {
-        return LoadFromDirectories(
-            Path.Combine(Core.Config.Global.StartUpPath, "Games"),
-            Path.Combine(Core.Config.Global.StartUpPath, "User", "Games"));
+        return LoadFromDirectories(GetDefaultRoots());
     }
+
+    private static string[] GetDefaultRoots() =>
+    [
+        Path.Combine(Core.Config.Global.StartUpPath, "Games"),
+        Path.Combine(Core.Config.Global.StartUpPath, "User", "Games"),
+    ];
 
     /// <summary>
     /// 从若干游戏根目录加载（每个子目录里应有 adapter.json）。坏清单会被跳过而不是影响应用启动。
